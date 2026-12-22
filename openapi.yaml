@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: Vergabeplattform München – öffentliche Suche (inoffiziell)
+  version: "2026-12-22"
+  description: |
+    Inoffizielle, per Browserbeobachtung rekonstruierte Beschreibung der öffentlichen Suche auf
+    https://vergabe.muenchen.de/NetServer/ (Software: AI NetServer, Administration Intelligence AG).
+
+    **Es gibt keine JSON-API.** Die Such- und Detail-Endpunkte liefern serverseitig gerendertes HTML.
+    Wie man daraus Datensätze gewinnt, steht in `x-html-extraction` an der Suche.
+
+    Belegstatus: Aussagen ohne Zusatz wurden am 22.12.2026 live gemessen.
+    Vermutungen sind mit „(Vermutung)“ gekennzeichnet.
+servers:
+  - url: https://vergabe.muenchen.de/NetServer
+tags:
+  - name: Suche
+  - name: Bekanntmachung
+paths:
+  /PublicationSearchControllerServlet:
+    get:
+      tags: [Suche]
+      operationId: searchPublications
+      summary: Bekanntmachungen suchen und filtern
+      description: |
+        `function` wählt die Ansicht:
+
+        * `Search` – Suchergebnis mit Trefferzahl in der Überschrift („64 gefundene Ausschreibungen …“).
+        * `SearchPublications` – Kategorieübersicht aus dem Menü, ohne Trefferzahl.
+
+        Beide akzeptieren dieselben Filter. Filter werden UND-verknüpft.
+        Unbekannte Werte bei `TenderLaw`, `TenderKind` und `OrderBy` werden stillschweigend ignoriert;
+        eine unbekannte `Category` wirkt wie `InvitationToTender`; eine unbekannte `Authority` ergibt 0 Treffer.
+        Fehlt `function` oder ist der Wert unbekannt, kommt eine Anmeldeseite mit Status 200.
+
+        Dieselben Parameter funktionieren auch als `POST` mit `application/x-www-form-urlencoded`
+        (einmal geprüft, hier nicht als eigene Operation geführt).
+      parameters:
+        - name: function
+          in: query
+          required: true
+          schema: {type: string, enum: [Search, SearchPublications]}
+          example: Search
+        - name: Searchkey
+          in: query
+          description: |
+            Volltext, Groß-/Kleinschreibung egal, Teilstring; trifft Titel und Vergabenummer.
+            Mehrere Wörter werden nicht einzeln gesucht. Leer = alles.
+            Zu lange Werte (256 Zeichen gehen, 512 nicht) und einzelne Sonderzeichen führen zu 503, gemessen für
+            `% ' < > ; \ | $ [ {`, Backtick sowie NUL, LF, CR und weitere Steuerzeichen.
+            Erlaubt sind u. a. Umlaute, `" & ( # + / = ^ ~ * ?` und Tab.
+          schema: {type: string, maxLength: 256, pattern: "^[^%'<>;\\\\|$`\\[\\]{}\\x00-\\x1f\\x7f]*$"}
+          example: Kauf
+        - name: Category
+          in: query
+          description: Art der Bekanntmachung. Leer oder weggelassen = alle.
+          schema:
+            type: string
+            enum: ["", InvitationToTender, ContractAward, PriorInformation, QualificationSystem]
+          example: InvitationToTender
+        - name: TenderLaw
+          in: query
+          description: "Auftragsart: VOL = Liefer-/Dienstleistungen, VOB = Bau, VOF = Architekten/Ingenieure."
+          schema: {type: string, enum: [All, VOL, VOB, VOF]}
+          example: All
+        - name: Gesetzesgrundlage
+          in: query
+          description: Gleichwirkender Name für `TenderLaw`, wird von den Menülinks benutzt. Nur einen von beiden senden.
+          schema: {type: string, enum: [All, VOL, VOB, VOF]}
+          example: All
+        - name: TenderKind
+          in: query
+          description: Nationale oder EU-weite Verfahren.
+          schema: {type: string, enum: [All, National, EU]}
+          example: All
+        - name: Authority
+          in: query
+          description: |
+            Name der Vergabestelle, **Teilstring-Suche**: `Vergabestelle 7` findet auch
+            `Abfallwirtschaftsbetrieb München, Vergabestelle 7`. Der Server nimmt beliebigen Text; das `enum`
+            ist die Auswahlliste vom 22.12.2026. Aktuelle Werte stehen im `<select name="Authority">`
+            der Ergebnisseite von `function=Search`; leer = alle.
+          schema:
+            type: string
+            enum:
+              - ""
+              - "Abfallwirtschaftsbetrieb"
+              - "Abfallwirtschaftsbetrieb München, Vergabestelle 7"
+              - "Direktorium"
+              - "Gesundheitsreferat"
+              - "ITM Personal und Organisation"
+              - "Kammerspiele"
+              - "Kommunalreferat Immobilienservice"
+              - "Kommunalreferat Städtische Forstverwaltung"
+              - "Kommunalreferat Submissionsbüro"
+              - "Kreisverwaltungsreferat"
+              - "Kulturreferat"
+              - "Markthallen München"
+              - "Mobilitätsreferat"
+              - "Märkte München"
+              - "Personal- und Organisationsreferat"
+              - "Referat für Arbeit und Wirtschaft"
+              - "Referat für Gesundheit und Umwelt"
+              - "Referat für Informations- und Telekommunikationstechnik"
+              - "Referat für Klima- und Umweltschutz"
+              - "Referat für Stadtplanung und Bauordnung"
+              - "Sozialreferat"
+              - "Stadtgüter München"
+              - "Stadtkämmerei"
+              - "Vergabestelle 1 Abt. 1"
+              - "Vergabestelle 1 Abt. 2"
+              - "Vergabestelle 1 Abt. 4"
+              - "Vergabestelle 1 Abt. 5"
+              - "Vergabestelle 1 Abteilungsleitung"
+              - "Vergabestelle 1 Amtsleitung"
+              - "Vergabestelle 1 Bewachung"
+              - "Vergabestelle 1 SG 1"
+              - "Vergabestelle 1 SG 2"
+              - "Vergabestelle 1 SG 3"
+              - "Vergabestelle 3"
+              - "Vergabestelle 3 SG 41"
+              - "Vergabestelle 3 SG 42"
+              - "Vergabestelle 3 SG 43"
+              - "Vergabestelle 3 Team 1"
+              - "Vergabestelle 3 Team 2"
+              - "Vergabestelle 3 Team 3"
+              - "Vergabestelle 7"
+              - "Vergabestelle 9"
+              - "Vergabestelle 10"
+              - "Z_Test_OE"
+              - "Z_Vergabestelle 1 Abt. 4"
+              - "Z_Vergabestelle 1 Abt. 5"
+          example: ""
+        - name: StartDate
+          in: query
+          description: |
+            Nur Bekanntmachungen ab diesem Zeitpunkt, Unix-Zeit in **Millisekunden**.
+            Nicht-Zahlen ergeben 400. Das sichtbare Formularfeld `date` hat allein keine Wirkung.
+          schema: {type: integer, format: int64, minimum: 0, maximum: 4102444800000}
+          example: 1790636400000
+        - name: OrderBy
+          in: query
+          description: Sortierspalte. Standard ist `Publishing`.
+          schema: {type: string, enum: [Publishing, TenderName, AuthorityName, TenderKind, TenderLawCaption, EndTime]}
+          example: Publishing
+        - name: Order
+          in: query
+          schema: {type: string, enum: [asc, desc]}
+          example: desc
+        - name: Max
+          in: query
+          description: |
+            Treffer pro Seite, Standard 50. Die Oberfläche bietet 10/25/50/100, andere Werte funktionieren.
+            0 und negative Werte ergeben den Standard, Nicht-Zahlen 400, Werte über int32 503.
+          schema: {type: integer, format: int32, minimum: 1, maximum: 1000}
+          example: 50
+        - name: Start
+          in: query
+          description: 0-basierter Index des ersten Treffers (kein Seitenindex). Hinter dem Ende = leere Tabelle.
+          schema: {type: integer, format: int32, minimum: 0, maximum: 1000}
+          example: 0
+        - name: thContext
+          in: query
+          description: Hebt nur den Menüpunkt hervor (Vermutung); kein Filter.
+          schema: {type: string, enum: [publications, preinformations, awardPublications]}
+          example: publications
+      x-html-extraction:
+        total: "h3.color-main, führende Zahl (nur function=Search)"
+        row: "tr.publicationDetail"
+        note: Jeder Treffer steht zweimal im HTML (Desktop-`tr`, Mobil-`tbody`); nur `tr` auswerten.
+        fields:
+          oid: "@data-oid, Eingabe für /PublicationControllerServlet?TOID="
+          category: "@data-category"
+          publishedOn: "td[1], TT.MM.JJJJ"
+          title: "td[2], endet mit der Vergabenummer in Klammern"
+          authority: "td[3]"
+          procedureType: "td[4], z. B. Offenes Verfahren"
+          legalFramework: "td[5], z. B. UVgO/VgV oder VOB"
+          deadline: "td[6], TT.MM.JJJJ HH:MM, kann leer sein; 24:00 kommt vor. Spalte fehlt bei SearchPublications + ContractAward"
+      responses:
+        "200": {$ref: "#/components/responses/Html"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "503": {$ref: "#/components/responses/Blocked"}
+  /PublicationControllerServlet:
+    get:
+      tags: [Bekanntmachung]
+      operationId: getPublication
+      summary: Einzelne Bekanntmachung anzeigen
+      description: |
+        Die Überschrift ist „Bekanntmachung“ (Ausschreibung) oder „Vergebener Auftrag“.
+        Unbekannte oder fehlende `TOID` sowie eine unpassende `Category` liefern **Status 200** mit der Überschrift
+        „Wichtige Information zur gesuchten Ausschreibung“ statt 404.
+      parameters:
+        - name: function
+          in: query
+          required: true
+          schema: {type: string, enum: [Detail]}
+          example: Detail
+        - name: TOID
+          in: query
+          required: true
+          description: "`data-oid` aus dem Suchergebnis."
+          schema: {$ref: "#/components/schemas/Oid"}
+          example: 54321-NetTender-1a287ec67c7-7a17c4eb07ef7123
+        - name: Category
+          in: query
+          required: true
+          description: |
+            `data-category` des Treffers. Technisch weglassbar, wirkt dann aber wie `InvitationToTender`;
+            vergebene Aufträge werden so meist nicht gefunden. Daher hier als Pflicht geführt.
+          schema: {type: string, enum: [InvitationToTender, ContractAward, PriorInformation, QualificationSystem]}
+          example: InvitationToTender
+      responses:
+        "200": {$ref: "#/components/responses/Html"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "503": {$ref: "#/components/responses/Blocked"}
+  /DataProvider:
+    post:
+      tags: [Bekanntmachung]
+      operationId: resolvePublicationUrl
+      summary: Detail-URL zu einem Treffer auflösen
+      description: |
+        Wird beim Klick auf eine Ergebniszeile aufgerufen und ändert nichts. Antwort ist eine relative URL
+        als Klartext, obwohl der Content-Type `text/html` lautet. Für Clients entbehrlich:
+        Die URL lässt sich direkt aus `oid` und `category` bilden. Eine unbekannte OID ergibt 400.
+        Der Endpunkt kennt weitere `param`-Werte (z. B. `FileTree`), die nicht zur Suche gehören.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [param, OID, function, category]
+              properties:
+                param: {type: string, enum: [Redirect]}
+                OID: {$ref: "#/components/schemas/Oid"}
+                function: {type: string, enum: [Detail]}
+                category: {type: string, enum: [InvitationToTender, ContractAward, PriorInformation, QualificationSystem]}
+            example:
+              param: Redirect
+              OID: 54321-NetTender-1a287ec67c7-7a17c4eb07ef7123
+              function: Detail
+              category: InvitationToTender
+      responses:
+        "200":
+          description: Relative URL, z. B. `PublicationControllerServlet?function=Detail&TOID=…&Category=…`
+          content:
+            text/html:
+              schema: {type: string}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "503": {$ref: "#/components/responses/Blocked"}
+components:
+  schemas:
+    Oid:
+      type: string
+      pattern: "^[0-9]{5}-NetTender-[0-9a-f]{11}-[0-9a-f]{1,16}$"
+  responses:
+    Html:
+      description: HTML-Seite (UTF-8)
+      content:
+        text/html:
+          schema: {type: string}
+    BadRequest:
+      description: Ungültige Eingabe, z. B. Text in einem Zahlenfeld oder unbekannte OID (Body kann leer sein)
+      content:
+        text/html:
+          schema: {type: string}
+    Blocked:
+      description: |
+        Generische Fehlerseite („Oh je!“, mit Support-ID). Kommt reproduzierbar bei bestimmten Eingaben und
+        bedeutet dann nicht Überlast. Ob vorgeschaltete Firewall oder Backend-Fehler, ist von außen nicht erkennbar.
+      content:
+        text/html:
+          schema: {type: string}
